@@ -10,7 +10,7 @@
 Steno Arcade (a steno-typing rhythm game made by For All To Play with the Open Steno
 Project) was last updated in 2017. It targets **Godot 2.1**, its published macOS build is
 32-bit, and it does not run on current macOS. Godot 2.1 binaries exist only for x86, so on
-Apple Silicon without Rosetta it cannot even be opened in its own editor.
+Apple Silicon it only runs through Rosetta, which Apple is removing in macOS 28.
 
 The goal is to move the project to **current stable Godot 4.x** so that:
 
@@ -120,8 +120,8 @@ Godot 3 and 4 rebuilt the audio system. This is the part most likely to make the
 
 ```mermaid
 flowchart LR
-    A["Stage 0<br/>Reference build<br/>(x86 VM, Godot 2.1)"] --> B["Stage 1<br/>Restore scripts<br/>+ AccessibleFactory stub"]
-    B --> C["Stage 2<br/>Godot 2 → 3<br/>(x86 VM, exporter)"]
+    A["Stage 0<br/>Reference build<br/>(Godot 2.1 via Rosetta)"] --> B["Stage 1<br/>Restore scripts<br/>+ AccessibleFactory stub"]
+    B --> C["Stage 2<br/>Godot 2 → 3<br/>(Rosetta, exporter)"]
     C --> D["Stage 3<br/>Runs in Godot 3.x<br/>(native Mac)"]
     D --> E["Stage 4<br/>Godot 3 → 4<br/>(converter)"]
     E --> F["Stage 5<br/>Parity in Godot 4"]
@@ -129,28 +129,72 @@ flowchart LR
     G --> H["Stage 7<br/>Accessibility,<br/>exports, upstream"]
 ```
 
-Stages 0–2 need an **x86_64** environment. Stages 3+ run natively on Apple Silicon
-(Godot 3.5+ and 4.x ship universal macOS builds).
+Stages 0–2 need Godot 2.1.6, an **x86_64** program. On Apple Silicon it runs through
+Rosetta. Stages 3+ run natively on Apple Silicon (Godot 3.5+ and 4.x ship universal macOS
+builds).
 
 ## Environment for Stages 0–2
 
-A normal Linux VM on Apple Silicon is ARM and **cannot** run Godot 2.1 either. Options, in
-order of preference:
+### Primary: Godot 2.1.6 under Rosetta on macOS
 
-1. **UTM in "Emulate" mode (QEMU) with x86_64 Debian/Ubuntu.** Slow, but the conversion
-   only needs a few hours.
-2. A short-lived x86_64 cloud VM.
-3. Any spare Intel/AMD machine.
+Tested 2026-12-07 on macOS 27.2.1 (Apple Silicon): the Godot 2.1.6 editor and the game
+both run under Rosetta. The main menu, song select and gameplay drew correctly, typed text
+was scored, and **Tools → Export to Godot 3.0 (WIP)** is in the editor. Not yet confirmed:
+audio output and input from Plover (check both at the start of Stage 0).
+
+Setup:
+
+1. Install Rosetta (the maintainer runs this; it accepts Apple's licence):
+   `softwareupdate --install-rosetta --agree-to-license`
+2. Download `Godot_v2.1.6-stable_osx.fat.zip` (about 38.5 MB) from the official archive,
+   GitHub release `godotengine/godot-builds` → `2.1.6-stable`. Get the maintainer's approval
+   before downloading.
+3. Unzip it **outside the repo**, e.g. to `~/Applications/Godot_v2.1.6.app`. It is unsigned:
+   clear the quarantine flag with `xattr -dr com.apple.quarantine <app>` or right-click → Open.
+   It has the same bundle ID (`org.godotengine.godot`) as a current Godot install; that's fine.
+
+Launch from the command line through Rosetta, always with an **absolute** project path. With
+a relative path (`-path .`) it opens the Project Manager instead:
+
+```bash
+GODOT2=~/Applications/Godot_v2.1.6.app/Contents/MacOS/Godot
+PROJ=/Users/hoofni/projects/personal/Steno-Arcade
+arch -x86_64 "$GODOT2" -path "$PROJ"       # run the game
+arch -x86_64 "$GODOT2" -e -path "$PROJ"    # open the editor
+```
+
+One log line is expected and harmless: `UNSUPPORTED (log once): POSSIBLE ISSUE: unit 0
+GLD_TEXTURE_INDEX_2D is unloadable…` (Apple's OpenGL layer).
+
+**Deadline:** Rosetta is removed in **macOS 28**. Finish Stages 0–2 (everything that needs
+Godot 2) before upgrading to macOS 28. After Stage 2, Godot 2 is only needed to run the
+Stage 0 reference build; keep a screen capture of it in case Rosetta goes away first.
+
+### Fallback: emulated x86_64 Linux VM
+
+If Godot 2.1.6 misbehaves under Rosetta (crashes, rendering or audio problems), or macOS 28
+arrives first: a normal Linux VM on Apple Silicon is ARM and **cannot** run Godot 2.1, so use
+
+1. **UTM in "Emulate" mode (QEMU) with x86_64 Debian/Ubuntu.** Slow, but fine for a few
+   hours of conversion. Share the game folder into the VM, or `git clone` inside it and push
+   stage branches back.
+2. A short-lived x86_64 cloud VM, or any spare Intel/AMD machine.
 
 Don't try to build Godot 2.1 from source for ARM; its toolchain is too old to be worth it.
 
-Download Godot **2.1.6-stable** (the last 2.1 release, and it includes the Godot 3 exporter)
-from the official archive (`https://godotengine.org/download/archive/`). Godot 2.1.3 (the
-version LukeSilva's README names) predates the exporter. Get the user's approval before
-downloading.
+### Version note
 
-The game folder is shared into the VM (UTM shared directory, or `git clone` inside the VM
-and push stage branches back).
+Use **2.1.6-stable** (the last 2.1 release). It has the Godot 3 exporter; 2.1.3 (the version
+LukeSilva's README names) predates it.
+
+### Known issue: the game rewrites `Settings.ini`
+
+`Settings.ini` is tracked in git, and every run of the game rewrites it with the current
+window size. On a Retina display it saves the size in physical pixels (e.g. 2400×1572
+instead of 1200×781), so the next launch opens a window twice as large. During the
+migration, revert it after each run (`git checkout -- Settings.ini`) and never commit the
+change. Whether to stop tracking it is a post-parity decision (see `docs/WORKLOG.md`,
+"Later").
 
 ## Stages
 
@@ -158,20 +202,27 @@ Each stage ends with: branch pushed to `origin`, PR opened against `zako42/Steno
 `master`, a short entry in `docs/WORKLOG.md`, and the acceptance criteria below checked
 off in the PR description.
 
-### Stage 0: Reference build (x86 VM, Godot 2.1.6)
+### Stage 0: Reference build (Godot 2.1.6 via Rosetta)
 
 **Goal:** a running copy of the game as close to the 2017 version as possible, to compare
 against later. No commits to game files in this stage.
 
-1. In the VM, open the project in Godot 2.1.6 at commit `3763de7` (LukeSilva's tip).
-2. Export a Linux x86_64 build and keep it in the VM, outside the repo.
-3. Play through: splash screen → Steno Hero → song select → one song → results → settings.
-4. Record a 1–2 minute screen capture of one song with steno input (for timing comparison
+1. Open the project in Godot 2.1.6 at commit `3763de7` (LukeSilva's tip).
+2. Confirm music plays and Plover input reaches the game. If either fails under Rosetta,
+   switch to the fallback VM before going further.
+3. Optional: export a macOS build (Export → Mac OSX; pick the 64-bit option if the dialog
+   has one) and keep it outside the repo, e.g.
+   `~/Applications/Steno Arcade (Godot 2 reference).app`. This needs the Godot 2.1.6 export
+   templates, a separate download (ask first). Without it, the reference is simply the
+   game run from Godot 2.1.6 at commit `3763de7`.
+4. Play through: splash screen → Steno Hero → song select → one song → results → settings.
+5. Record a 1–2 minute screen capture of one song with steno input (for timing comparison
    in Stage 6). Store it outside the repo; add the path to `docs/WORKLOG.md`.
+6. Revert `Settings.ini` after each run.
 
 **Acceptance criteria**
 
-- [ ] The game runs in the VM from Godot 2.1.6.
+- [ ] The game runs from Godot 2.1.6 with working audio and Plover input.
 - [ ] A reference export and a reference capture exist; their location is noted in the worklog.
 - [ ] Any crashes or oddities seen are written in the worklog (these are pre-existing, not ours).
 
@@ -203,12 +254,13 @@ through both converters, and in Stage 7 one file changes to make accessibility r
 - [ ] Play-through from Stage 0 matches the reference build, or differences are explained
       in the PR (they should be improvements caused by restoring code `339eacd` disabled).
 
-### Stage 2: Godot 2 → 3 export (x86 VM)
+### Stage 2: Godot 2 → 3 export (Godot 2.1.6 via Rosetta)
 
 **Goal:** a Godot 3 project with text scenes (`.tscn`), real image files and `project.godot`.
 
-1. Use Godot 2.1.6's **Export to Godot 3.0** tool (editor menu, or the command-line option
-   if it exists; check `godot -h` in 2.1.6 first) into a **separate, empty folder**.
+1. Use Godot 2.1.6's **Tools → Export to Godot 3.0 (WIP)** editor menu item into a
+   **separate, empty folder** outside the repo. (`godot -h` in 2.1.6 lists no command-line
+   option for it, so this step is done in the editor.)
 2. Copy the result over the repo on the stage branch, so `git diff` shows the conversion.
    Delete Godot 2 files the export replaced (`engine.cfg`, `.scn`, `.tex`, …) in a
    **separate commit** from the export itself. That keeps the export commit reviewable.
@@ -363,11 +415,10 @@ There are no tests today. In order:
 | Chain 2 → 3 → 4 with the official tools, rather than rebuilding scenes by hand | Godot 2 is the only thing that can read the binary scenes and textures, and the converters keep all node layouts and properties. |
 | Start from LukeSilva's fork | It contains the only community fixes and Chinese support. |
 | Use `5e4fc73` scripts + a no-op `AccessibleFactory` stub, not LukeSilva's commented-out scripts | His fix also disabled unrelated code; the stub keeps the accessibility map for Stage 7. |
-| Do Stages 0–2 in an emulated x86_64 Linux VM | Godot 2.1 is x86-only and Rosetta is not available. |
+| Do Stages 0–2 with Godot 2.1.6 under Rosetta on macOS; emulated x86_64 Linux VM as fallback | Godot 2.1 is x86-only. Rosetta runs it (tested 2026-12-07) and is simpler than a VM, but is removed in macOS 28. |
 
 ## Open questions
 
-- Does Godot 2.1.6's Godot 3 exporter have a command-line mode, or only the editor menu?
 - What typeface are the bitmap `.fnt` files made from, and is its source available?
 - Licence of the music and art (see Stage 7).
 - Test framework choice (see Testing).

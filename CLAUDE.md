@@ -53,8 +53,21 @@ Domain-partitioned already (one folder per game/screen). Keep it that way.
 
 ## Environment
 
-- Stages 0–2 need Godot **2.1.6** on **x86_64**. It doesn't run on Apple Silicon, and
-  Rosetta is not available. Use the emulated x86_64 Linux VM (UTM, "Emulate" mode).
+- Stages 0–2 need Godot **2.1.6**, an x86_64 program. Run it **under Rosetta on macOS**
+  (tested working 2026-12-07). Keep it outside the repo, e.g. `~/Applications/Godot_v2.1.6.app`.
+  Always launch with an **absolute** project path; a relative `-path .` opens the Project
+  Manager instead:
+
+  ```bash
+  arch -x86_64 ~/Applications/Godot_v2.1.6.app/Contents/MacOS/Godot -path /Users/hoofni/projects/personal/Steno-Arcade      # game
+  arch -x86_64 ~/Applications/Godot_v2.1.6.app/Contents/MacOS/Godot -e -path /Users/hoofni/projects/personal/Steno-Arcade   # editor
+  ```
+
+- Rosetta is removed in **macOS 28**: finish Stages 0–2 before upgrading. Fallback if Rosetta
+  fails or is gone: an emulated x86_64 Linux VM (UTM, "Emulate" mode). Details in the plan's
+  "Environment for Stages 0–2".
+- **Running the game rewrites the tracked `Settings.ini`** (and on Retina saves double the
+  window size). Revert it after every run with `git checkout -- Settings.ini`; never commit it.
 - Stages 3+ run natively on macOS with Godot 3.x / 4.x universal builds.
 - The steno input source is Plover, which types text into the focused `LineEdit`.
   Test real input with Plover, not just a keyboard.
