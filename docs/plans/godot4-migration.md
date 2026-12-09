@@ -139,8 +139,8 @@ builds).
 
 Tested 2026-12-07 on macOS 27.2.1 (Apple Silicon): the Godot 2.1.6 editor and the game
 both run under Rosetta. The main menu, song select and gameplay drew correctly, typed text
-was scored, and **Tools → Export to Godot 3.0 (WIP)** is in the editor. Not yet confirmed:
-audio output and input from Plover (check both at the start of Stage 0).
+was scored, music played, and **Tools → Export to Godot 3.0 (WIP)** is in the editor.
+Steno input from Plover with real steno hardware was confirmed on 2026-12-08.
 
 Setup:
 
@@ -208,8 +208,8 @@ off in the PR description.
 against later. No commits to game files in this stage.
 
 1. Open the project in Godot 2.1.6 at commit `3763de7` (LukeSilva's tip).
-2. Confirm music plays and Plover input reaches the game. If either fails under Rosetta,
-   switch to the fallback VM before going further.
+2. Music and Plover input under Rosetta are already confirmed (2026-12-07/08). If either
+   stops working, switch to the fallback VM before going further.
 3. Optional: export a macOS build (Export → Mac OSX; pick the 64-bit option if the dialog
    has one) and keep it outside the repo, e.g.
    `~/Applications/Steno Arcade (Godot 2 reference).app`. This needs the Godot 2.1.6 export
